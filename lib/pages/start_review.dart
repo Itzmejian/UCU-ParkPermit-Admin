@@ -15,6 +15,17 @@ bool needsStartReview(Map<String, dynamic> a) {
   return false;
 }
 
+/// True when a review was already started and no decision was made yet.
+bool needsContinueReview(Map<String, dynamic> a) {
+  final status = str(a['status']);
+  if (status == 'under_review') return true;
+  if (status == 'appeal_review') {
+    final ap = asOne(a['appeals']);
+    return ap.isEmpty || str(ap['status']) == 'under_review';
+  }
+  return false;
+}
+
 bool _opening = false;
 
 /// Opens one application from anywhere in the website.
@@ -88,6 +99,14 @@ Future<bool> openApplication(BuildContext context, String id, {bool replace = fa
             ? 'Appeal review started. The applicant now sees "Appeal under review" in the app.'
             : 'Review started. The applicant now sees "Under review" in the app.',
       );
+    } else if (needsContinueReview(app)) {
+      // A review that was started before but has no decision yet.
+      final go = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => ContinueReviewDialog(app: app!),
+      );
+      if (go != true || !context.mounted) return false;
     }
 
     final route = MaterialPageRoute<bool>(builder: (_) => ApplicationDetailPage(id: id));
@@ -195,3 +214,70 @@ class StartReviewDialog extends StatelessWidget {
   }
 }
 
+
+/// Asked when the admin opens a review that was started before but has no
+/// decision yet, so it is clear the review is still open.
+class ContinueReviewDialog extends StatelessWidget {
+  const ContinueReviewDialog({super.key, required this.app});
+
+  final Map<String, dynamic> app;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = asOne(app['applicant']);
+    final v = asOne(app['vehicle']);
+    final ap = asOne(app['appeals']);
+    final appeal = str(app['status']) == 'appeal_review';
+    final started = appeal ? ap['review_started_at'] : app['review_started_at'];
+    final startedText = str(started).isEmpty ? '' : 'Started ${fmtDate(started)}. ';
+    return AlertDialog(
+      titlePadding: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      title: DialogHeader(
+        icon: Icons.play_circle_outline,
+        title: appeal ? 'Continue the appeal review?' : 'Continue the review?',
+        subtitle: 'This review is still open and has no decision yet',
+      ),
+      content: SizedBox(
+        width: 460,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(str(app['reference_no']),
+                style: const TextStyle(
+                    fontFamily: 'monospace', fontWeight: FontWeight.w800, color: AppColors.navy, fontSize: 16)),
+            const SizedBox(height: 4),
+            Text('${str(p['full_name'])}  |  ${str(v['plate_number'])}'
+                '${appeal && str(ap['ticket_no']).isNotEmpty ? '  |  Appeal ${str(ap['ticket_no'])}' : ''}',
+                style: const TextStyle(color: AppColors.textMuted)),
+            const SizedBox(height: 14),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.goldLight,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.gold),
+              ),
+              child: Text(
+                '${startedText}The applicant sees "${appeal ? 'Appeal under review' : 'Under review'}" in the app. '
+                'Finish it by choosing Approve or Decline.',
+                style: const TextStyle(height: 1.45, color: AppColors.goldDark, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        OutlinedButton(onPressed: () => Navigator.pop(context, false), child: const Text('Back to list')),
+        FilledButton.icon(
+          style: FilledButton.styleFrom(backgroundColor: AppColors.navy),
+          onPressed: () => Navigator.pop(context, true),
+          icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+          label: const Text('Continue review'),
+        ),
+      ],
+    );
+  }
+}

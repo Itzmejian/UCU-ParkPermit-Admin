@@ -241,6 +241,28 @@ class _ApplicationDetailPageState extends State<ApplicationDetailPage> {
 
   // ---------- left side: details ----------
 
+  /// One line with the dates that matter for this application.
+  String _timeline(Map<String, dynamic> a, Map<String, dynamic> appeal) {
+    final status = str(a['status']);
+    final parts = <String>['Submitted ${fmtDate(a['submitted_at'])}'];
+    if (appeal.isNotEmpty) parts.add('Appeal filed ${fmtDate(appeal['created_at'])}');
+    final started = status == 'appeal_review' ? appeal['review_started_at'] : a['review_started_at'];
+    if (const ['under_review', 'appeal_review'].contains(status) && str(started).isNotEmpty) {
+      parts.add('Review started ${fmtDate(started)}');
+    }
+    if (status == 'approved') parts.add('Approved ${fmtDate(a['reviewed_at'])}');
+    if (status == 'declined') parts.add('Declined ${fmtDate(a['declined_at'] ?? a['reviewed_at'])}');
+    return parts.join('  |  ');
+  }
+
+  String _appealStatus(String s) => switch (s) {
+        'submitted' => 'Waiting to start',
+        'under_review' => 'Under review',
+        'approved' => 'Approved',
+        'declined' => 'Declined',
+        _ => s,
+      };
+
   List<Widget> _details(Map<String, dynamic> a) {
     final p = asOne(a['applicant']);
     final v = asOne(a['vehicle']);
@@ -261,12 +283,12 @@ class _ApplicationDetailPageState extends State<ApplicationDetailPage> {
               style: const TextStyle(
                   fontFamily: 'monospace', fontSize: 24, fontWeight: FontWeight.w800, color: AppColors.navy)),
           Pill(a['kind'] == 'renewal' ? 'Renewal' : 'New application'),
+          if (appeal.isNotEmpty)
+            const Pill('Appeal', bg: AppColors.goldLight, fg: AppColors.goldDark, border: AppColors.gold),
         ],
       ),
       const SizedBox(height: 4),
-      Text('Submitted ${fmtDate(a['submitted_at'])}'
-          '${a['reviewed_at'] == null ? '' : '  |  Reviewed ${fmtDate(a['reviewed_at'])}'}',
-          style: const TextStyle(color: AppColors.textHint)),
+      Text(_timeline(a, appeal), style: const TextStyle(color: AppColors.textHint)),
       const SizedBox(height: 16),
       SectionCard(
         title: 'Applicant',
@@ -305,7 +327,7 @@ class _ApplicationDetailPageState extends State<ApplicationDetailPage> {
           children: [
             InfoRow('Ticket', str(appeal['ticket_no']), mono: true),
             InfoRow('Filed on', fmtDate(appeal['created_at'])),
-            InfoRow('Status', str(appeal['status']).replaceAll('_', ' ')),
+            InfoRow('Status', _appealStatus(str(appeal['status']))),
             InfoRow('Statement', str(appeal['statement'])),
           ],
         ),
