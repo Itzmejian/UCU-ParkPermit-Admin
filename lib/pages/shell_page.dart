@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../admin_service.dart';
 import '../ui.dart';
+import 'common.dart';
 import 'account_page.dart';
 import 'applications_page.dart';
 import 'dashboard_page.dart';
@@ -215,20 +216,13 @@ class _ShellPageState extends State<ShellPage> {
   }
 
   Future<void> _confirmLogout() async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        titlePadding: EdgeInsets.zero,
-        clipBehavior: Clip.antiAlias,
-        title: const DialogHeader(icon: Icons.logout, title: 'Log out?', subtitle: 'You will need to log in again to continue'),
-        content: const Text('You will need to log in again.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Log out')),
-        ],
-      ),
+    final ok = await confirmDialog(
+      context,
+      title: 'Log out?',
+      message: 'You will be signed out of the Security Office website on this device. Any form you have not saved will be closed.',
+      action: 'Log Out',
     );
-    if (ok == true) await widget.onLogout();
+    if (ok) await widget.onLogout();
   }
 
   String get _initial {

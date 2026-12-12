@@ -116,7 +116,7 @@ class _ApplicationDetailPageState extends State<ApplicationDetailPage> {
         .toList();
     final result = await showDialog<_DeclineResult>(
       context: context,
-      builder: (_) => _DeclineDialog(docs: docs),
+      builder: (_) => _DeclineDialog(docs: docs, isAppeal: str(_app!['status']) == 'appeal_review'),
     );
     if (result == null) return;
     setState(() => _busy = true);
@@ -128,7 +128,9 @@ class _ApplicationDetailPageState extends State<ApplicationDetailPage> {
       _load();
       return;
     }
-    _goNext('Declined. The applicant can file an appeal.');
+    _goNext(str(_app!['status']) == 'appeal_review'
+        ? 'Appeal declined. This is the final decision.'
+        : 'Declined. The applicant can file an appeal.');
   }
 
   // ---------- right side: decision ----------
@@ -274,6 +276,10 @@ class _ApplicationDetailPageState extends State<ApplicationDetailPage> {
         .where((x) => x.trim().isNotEmpty)
         .join(', ');
     return [
+      // Title and timeline stay together (on phones the decision card comes next).
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
       Wrap(
         spacing: 10,
         runSpacing: 8,
@@ -289,6 +295,8 @@ class _ApplicationDetailPageState extends State<ApplicationDetailPage> {
       ),
       const SizedBox(height: 4),
       Text(_timeline(a, appeal), style: const TextStyle(color: AppColors.textHint)),
+        ],
+      ),
       const SizedBox(height: 16),
       SectionCard(
         title: 'Applicant',
@@ -677,9 +685,12 @@ class _DeclineResult {
 
 /// Decline: flag the documents that must be fixed, with a remark for each.
 class _DeclineDialog extends StatefulWidget {
-  const _DeclineDialog({required this.docs});
+  const _DeclineDialog({required this.docs, this.isAppeal = false});
 
   final List<Map<String, dynamic>> docs;
+
+  /// A second decline (on an appeal) is final: the applicant cannot appeal again.
+  final bool isAppeal;
 
   @override
   State<_DeclineDialog> createState() => _DeclineDialogState();
@@ -734,7 +745,11 @@ class _DeclineDialogState extends State<_DeclineDialog> {
     return AlertDialog(
       titlePadding: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
-      title: const DialogHeader(icon: Icons.cancel_outlined, title: 'Decline application', subtitle: 'Mark the documents that need to be fixed', tone: 'danger'),
+      title: DialogHeader(
+          icon: Icons.cancel_outlined,
+          title: widget.isAppeal ? 'Decline the appeal' : 'Decline application',
+          subtitle: widget.isAppeal ? 'This is the final decision' : 'Mark the documents that need to be fixed',
+          tone: 'danger'),
       content: SizedBox(
         width: 520,
         child: SingleChildScrollView(
@@ -742,7 +757,9 @@ class _DeclineDialogState extends State<_DeclineDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Tick the documents that must be fixed and say what is wrong. The applicant will see this and can appeal within 7 days.'),
+              Text(widget.isAppeal
+                  ? 'Tick the documents that are still wrong and say why. The applicant will see this. A declined appeal is final and cannot be appealed again.'
+                  : 'Tick the documents that must be fixed and say what is wrong. The applicant will see this and can appeal within 7 days.'),
               const SizedBox(height: 10),
               if (_kinds.isEmpty)
                 const Text('There are no new documents to flag. Write a note instead.',

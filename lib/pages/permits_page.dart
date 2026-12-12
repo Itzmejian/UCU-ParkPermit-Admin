@@ -118,32 +118,44 @@ Future<void> _changeValidity(Map<String, dynamic> r) async {
       history = await AdminService.permitChanges(id);
     } catch (_) {}
     if (!mounted) return;
-    final result = await showDialog<_ValidityResult>(
-      context: context,
-      builder: (_) => _ValidityDialog(
-        permitNo: str(r['permit_no']),
-        current: DateTime.tryParse(str(r['valid_until'])),
-        history: history,
-      ),
-    );
-    if (result == null || !mounted) return;
-    final when = fmtDate(
-      '${result.date.year.toString().padLeft(4, '0')}-${result.date.month.toString().padLeft(2, '0')}-${result.date.day.toString().padLeft(2, '0')}',
-      time: false,
-    );
-    final ending = result.date.isBefore(_today);
-    final sure = await confirmDialog(
-      context,
-      title: ending ? 'End this permit now?' : 'Change the expiry date?',
-      message: ending
-          ? '${str(r['permit_no'])} will stop working at the gate right away. The applicant will be notified.'
-          : '${str(r['permit_no'])} will be valid until $when. The applicant will be notified.',
-      action: ending ? 'Yes, end permit' : 'Yes, save',
-      color: ending ? AppColors.error : AppColors.navy,
-    );
-    if (!sure || !mounted) return;
+    // Cancel on the confirmation goes back to the form with the same choices.
+    _ValidityResult? last;
+    late final _ValidityResult chosen;
+    while (true) {
+      final prev = last;
+      final picked = await showDialog<_ValidityResult>(
+        context: context,
+        builder: (_) => _ValidityDialog(
+          permitNo: str(r['permit_no']),
+          current: DateTime.tryParse(str(r['valid_until'])),
+          history: history,
+          initial: prev,
+        ),
+      );
+      if (picked == null || !mounted) return;
+      last = picked;
+      final when = fmtDate(
+        '${picked.date.year.toString().padLeft(4, '0')}-${picked.date.month.toString().padLeft(2, '0')}-${picked.date.day.toString().padLeft(2, '0')}',
+        time: false,
+      );
+      final ending = picked.date.isBefore(_today);
+      final sure = await confirmDialog(
+        context,
+        title: ending ? 'End this permit now?' : 'Change the expiry date?',
+        message: ending
+            ? '${str(r['permit_no'])} will stop working at the gate right away. The applicant will be notified.'
+            : '${str(r['permit_no'])} will be valid until $when. The applicant will be notified.',
+        action: ending ? 'Yes, end permit' : 'Yes, save',
+        color: ending ? AppColors.error : AppColors.navy,
+      );
+      if (!mounted) return;
+      if (sure) {
+        chosen = picked;
+        break;
+      }
+    }
     setState(() => _busyId = id);
-    final err = await AdminService.setValidity(id, result.date, result.reason);
+    final err = await AdminService.setValidity(id, chosen.date, chosen.reason);
     if (!mounted) return;
     setState(() => _busyId = null);
     showSnack(context, err ?? 'Expiry date saved. The change was recorded and the applicant was notified.');
@@ -186,49 +198,59 @@ Future<void> _changeValidity(Map<String, dynamic> r) async {
       );
     }
 
+    // Details on the first line; status and actions always on the second line,
+    // so every permit card has the same layout whatever its sticker status.
     return RowCard(
-      child: Wrap(
-        spacing: 24,
-        runSpacing: 12,
-        crossAxisAlignment: WrapCrossAlignment.center,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          infoCol(
-            str(r['permit_no']),
-            'Valid until ${fmtDate(r['valid_until'], time: false)}',
-            mono: true,
-            subColor: expired ? AppColors.error : (expiring ? AppColors.goldDark : null),
-          ),
-          infoCol(str(o['full_name']), '${roleLabel(o['role'])}  |  ${str(o['id_number'])}'),
-          infoCol(str(v['plate_number']), '${vehicleLabel(v['vehicle_type'])}  |  ${str(v['make_model'])}', mono: true),
-          infoCol(str(z['name']), 'Parking zone', width: 120),
           Wrap(
-            spacing: 6,
-            runSpacing: 6,
+            spacing: 24,
+            runSpacing: 12,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              infoCol(
+                str(r['permit_no']),
+                'Valid until ${fmtDate(r['valid_until'], time: false)}',
+                mono: true,
+                subColor: expired ? AppColors.error : (expiring ? AppColors.goldDark : null),
+              ),
+              infoCol(str(o['full_name']), '${roleLabel(o['role'])}  |  ${str(o['id_number'])}'),
+              infoCol(str(v['plate_number']), '${vehicleLabel(v['vehicle_type'])}  |  ${str(v['make_model'])}', mono: true),
+              infoCol(str(z['name']), 'Parking zone', width: 120),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               _stickerPill(state),
               if (expired)
                 const Pill('Expired', bg: AppColors.errorLight, fg: AppColors.error, border: AppColors.error)
               else if (expiring)
                 const Pill('Expiring', bg: AppColors.goldLight, fg: AppColors.goldDark, border: AppColors.gold),
+              const SizedBox(width: 6),
+              ?action,
+              Tooltip(
+                message: 'Change the date this permit expires. Use it to extend a permit\n'
+                    '(for example, late enrollment) or to end it early (for example, a violation).',
+                child: OutlinedButton.icon(
+                  onPressed: busy ? null : () => _changeValidity(r),
+                  icon: const Icon(Icons.edit_calendar_outlined, size: 18),
+                  label: const Text('Edit expiry date'),
+                ),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => StickerPage(permit: r)),
+                ),
+                icon: const Icon(Icons.qr_code_2, size: 18),
+                label: const Text('Sticker QR'),
+              ),
             ],
-          ),
-          ?action,
-          Tooltip(
-            message: 'Change the date this permit expires. Use it to extend a permit\n'
-                '(for example, late enrollment) or to end it early (for example, a violation).',
-            child: OutlinedButton.icon(
-              onPressed: busy ? null : () => _changeValidity(r),
-              icon: const Icon(Icons.edit_calendar_outlined, size: 18),
-              label: const Text('Edit expiry date'),
-            ),
-          ),
-          OutlinedButton.icon(
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => StickerPage(permit: r)),
-            ),
-            icon: const Icon(Icons.qr_code_2, size: 18),
-            label: const Text('Sticker QR'),
           ),
         ],
       ),
@@ -267,8 +289,10 @@ class _ValidityDialog extends StatefulWidget {
     required this.permitNo,
     required this.current,
     required this.history,
+    this.initial,
   });
 
+  final _ValidityResult? initial;
   final String permitNo;
   final DateTime? current;
   final List<Map<String, dynamic>> history;
@@ -288,6 +312,19 @@ class _ValidityDialogState extends State<_ValidityDialog> {
   }
 
   DateTime get _base => widget.current ?? _today;
+
+  bool _sameDay(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
+
+  @override
+  void initState() {
+    super.initState();
+    // Coming back from "Cancel" on the confirmation keeps what was chosen.
+    final back = widget.initial;
+    if (back != null) {
+      _date = back.date;
+      _reason.text = back.reason;
+    }
+  }
 
   @override
   void dispose() {
@@ -375,7 +412,11 @@ class _ValidityDialogState extends State<_ValidityDialog> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   for (final q in quick)
-                    ActionChip(label: Text(q.$1), onPressed: () => setState(() => _date = q.$2)),
+                    ChoiceChip(
+                      label: Text(q.$1),
+                      selected: _date != null && _sameDay(_date!, q.$2),
+                      onSelected: (_) => setState(() => _date = q.$2),
+                    ),
                   OutlinedButton.icon(
                     onPressed: _pick,
                     icon: const Icon(Icons.calendar_month_outlined, size: 18),

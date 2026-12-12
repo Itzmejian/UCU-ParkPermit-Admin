@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../admin_service.dart';
 import '../ui.dart';
+import 'common.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key, required this.onLoggedIn});
@@ -55,9 +56,7 @@ class _LoginPageState extends State<LoginPage> {
     );
     if (done == true && mounted) {
       setState(() => _error = null);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Password changed. Log in with your new password.')),
-      );
+      showSnack(context, 'Password changed. Log in with your new password.');
     }
   }
 

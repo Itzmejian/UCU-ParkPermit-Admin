@@ -331,9 +331,35 @@ class _GuardFormDialogState extends State<_GuardFormDialog> {
     if (mounted) setState(() {});
   }
 
+  String _initialSnap = '';
+
+  /// Everything the admin can type or choose, to tell if something changed.
+  String _snap() => [
+        _first.text, _middle.text, _last.text, _email.text, _phone.text, _street.text,
+        _suffix ?? '', _birth?.toIso8601String() ?? '', _sex ?? '', _city ?? '', _barangay ?? '',
+      ].join('|');
+
+  /// Close the form; asks first when something was typed or changed.
+  Future<void> _close() async {
+    if (_snap() != _initialSnap) {
+      final ok = await confirmDialog(
+        context,
+        title: _isNew ? 'Discard this invite?' : 'Discard your changes?',
+        message: _isNew
+            ? 'The details you typed will be lost and no invite will be sent.'
+            : 'The changes you made to this guard will not be saved.',
+        action: 'Discard',
+        color: AppColors.error,
+      );
+      if (!ok || !mounted) return;
+    }
+    Navigator.pop(context);
+  }
+
   @override
   void initState() {
     super.initState();
+    _initialSnap = _snap();
     // Keep the ID card preview up to date while typing.
     for (final c in [_first, _middle, _last, _phone]) {
       c.addListener(_refresh);
@@ -407,6 +433,19 @@ class _GuardFormDialogState extends State<_GuardFormDialog> {
       setState(() => _error = bad);
       return;
     }
+    if (!_isNew && _snap() == _initialSnap) {
+      Navigator.pop(context);
+      return;
+    }
+    final sure = await confirmDialog(
+      context,
+      title: _isNew ? 'Send the invite?' : 'Save the changes?',
+      message: _isNew
+          ? 'A 6-digit code will be sent to ${_email.text.trim().toLowerCase()}. The guard uses it in the app to create the account.'
+          : 'The guard\'s details will be updated. The guard will see them in the app.',
+      action: _isNew ? 'Send Invite' : 'Save Changes',
+    );
+    if (!sure || !mounted) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -611,7 +650,7 @@ class _GuardFormDialogState extends State<_GuardFormDialog> {
           if (!_isNew) ...[const SizedBox(width: 10), guardStatusPill(_g)],
           IconButton(
             tooltip: 'Close',
-            onPressed: _busy ? null : () => Navigator.pop(context),
+            onPressed: _busy ? null : _close,
             icon: const Icon(Icons.close, color: Colors.white70),
           ),
         ],
@@ -948,7 +987,7 @@ class _GuardFormDialogState extends State<_GuardFormDialog> {
                   ),
                   const SizedBox(width: 12),
                   TextButton(
-                    onPressed: _busy ? null : () => Navigator.pop(context),
+                    onPressed: _busy ? null : _close,
                     child: Text(_isNew ? 'Cancel' : 'Close'),
                   ),
                   const SizedBox(width: 8),

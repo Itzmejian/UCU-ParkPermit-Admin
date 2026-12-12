@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:web/web.dart' as web;
 import '../ui.dart';
+import 'common.dart';
 
 /// A printable permit sticker. The guard scans its QR code to verify it.
 /// The color shows the parking zone, so it can be seen from far away.
@@ -57,9 +58,7 @@ class _StickerPageState extends State<StickerPage> {
       web.URL.revokeObjectURL(url);
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not save the image. Use Print instead.')),
-        );
+        showSnack(context, 'Could not save the image. Use Print instead.');
       }
     }
     if (mounted) setState(() => _saving = false);

@@ -35,6 +35,13 @@ class _AccountPageState extends State<AccountPage> {
       showSnack(context, 'Enter your full name.');
       return;
     }
+    final ok = await confirmDialog(
+      context,
+      title: 'Save your name?',
+      message: 'Your name will be shown as "$n" on the website.',
+      action: 'Save Name',
+    );
+    if (!ok || !mounted) return;
     setState(() => _busy = true);
     final err = await AdminService.updateName(n);
     if (!mounted) return;
@@ -48,6 +55,13 @@ class _AccountPageState extends State<AccountPage> {
     if (_curPw.text.isEmpty) return setState(() => _pwError = 'Enter your current password.');
     if (_newPw.text.length < 8) return setState(() => _pwError = 'The new password needs at least 8 characters.');
     if (_newPw.text != _newPw2.text) return setState(() => _pwError = 'The new passwords do not match.');
+    final ok = await confirmDialog(
+      context,
+      title: 'Change your password?',
+      message: 'You will use the new password the next time you log in. Keep it private.',
+      action: 'Change Password',
+    );
+    if (!ok || !mounted) return;
     setState(() => _busy = true);
     final err = await AdminService.changePassword(_curPw.text, _newPw.text);
     if (!mounted) return;

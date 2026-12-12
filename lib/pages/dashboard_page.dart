@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../admin_service.dart';
 import '../ui.dart';
+import 'common.dart';
 import 'start_review.dart';
 
 class DashboardPage extends StatefulWidget {
@@ -77,9 +78,7 @@ class _DashboardPageState extends State<DashboardPage> {
     } catch (_) {}
     if (!mounted) return;
     if (id == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No applications are waiting. Nice work!')),
-      );
+      showSnack(context, 'No applications are waiting. Nice work!');
       return;
     }
     _openApp(id);
@@ -431,7 +430,7 @@ class _DashboardPageState extends State<DashboardPage> {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, c) {
-        final wide = c.maxWidth >= 1200;
+        final wide = c.maxWidth >= 960;
         final pad = pagePadding(context);
         final List<Widget> body;
         if (_error != null) {

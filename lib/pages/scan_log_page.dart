@@ -76,6 +76,14 @@ class _ScanLogPageState extends State<ScanLogPage> {
     'not_found': 'No permit matched the QR code or the number typed by the guard.',
   };
 
+  /// What the guard scanned or typed. Older scans may not have it saved.
+  String _checked(Map<String, dynamic> s) {
+    final code = str(s['code_used']).trim();
+    if (code.isNotEmpty) return code;
+    if (str(s['result']) == 'valid') return 'Not saved for this scan';
+    return s['method'] == 'qr' ? 'QR code could not be read' : 'Nothing typed';
+  }
+
   void _details(Map<String, dynamic> s) {
     final p = asOne(s['permit']);
     final v = asOne(p['vehicle']);
@@ -118,7 +126,7 @@ class _ScanLogPageState extends State<ScanLogPage> {
               InfoRow('Date and time', fmtDate(s['created_at'])),
               InfoRow('Guard', str(s['guard_name']).isEmpty ? 'A guard' : str(s['guard_name'])),
               InfoRow('How it was checked', s['method'] == 'qr' ? 'QR scan' : 'Typed by the guard'),
-              InfoRow('What was checked', str(s['code_used']), mono: true),
+              InfoRow('What was checked', _checked(s), mono: true),
               if (p.isNotEmpty) ...[
                 InfoRow('Permit number', str(p['permit_no']), mono: true),
                 InfoRow('Plate number', str(v['plate_number']), mono: true),
@@ -195,7 +203,7 @@ class _ScanLogPageState extends State<ScanLogPage> {
           if (found)
             infoCol(str(v['plate_number']), '${str(p['permit_no'])}  |  ${str(v['make_model'])}', mono: true, width: 260)
           else
-            infoCol(str(s['code_used']).isEmpty ? '(QR not recognized)' : str(s['code_used']), 'What was checked', mono: true, width: 260),
+            infoCol(_checked(s), 'What was checked', mono: true, width: 260),
           _resultPill(str(s['result'])),
           Pill(s['method'] == 'qr' ? 'QR scan' : 'Typed'),
         ],

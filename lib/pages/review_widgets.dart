@@ -22,7 +22,7 @@ class ReviewLayout extends StatelessWidget {
           return ListView(
             padding: EdgeInsets.all(pad),
             children: [
-              if (left.isNotEmpty) left.first,
+              if (left.isNotEmpty) ...[left.first, const SizedBox(height: 16)],
               ...right,
               const SizedBox(height: 16),
               ...left.skip(1),

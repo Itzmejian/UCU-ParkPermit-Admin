@@ -274,7 +274,11 @@ class _UserDetailPageState extends State<UserDetailPage> {
                               crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
                                 infoCol(str(p['permit_no']), 'Valid until ${fmtDate(p['valid_until'], time: false)}', mono: true),
-                                infoCol(str(p['sticker_status']), 'Sticker', width: 140),
+                                switch (str(p['sticker_status'])) {
+                                  'ready' => const Pill('Sticker ready', bg: AppColors.successLight, fg: AppColors.success, border: AppColors.success),
+                                  'claimed' => const Pill('Sticker claimed'),
+                                  _ => const Pill('Preparing sticker', bg: AppColors.goldLight, fg: AppColors.goldDark, border: AppColors.gold),
+                                },
                               ],
                             ),
                           ),
